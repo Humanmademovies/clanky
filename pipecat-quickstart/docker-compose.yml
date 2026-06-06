@@ -1,0 +1,15 @@
+services:
+  clanky:
+    build: .
+    container_name: clanky
+    restart: unless-stopped
+    network_mode: host
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    volumes:
+      - ./models:/app/models
