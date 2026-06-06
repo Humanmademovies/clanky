@@ -5,12 +5,6 @@
 import os
 from pathlib import Path
 
-_nv = Path(__file__).parent / ".venv" / "Lib" / "site-packages" / "nvidia"
-for _sub in ("cublas", "cudnn"):
-    _bin = _nv / _sub / "bin"
-    if _bin.is_dir():
-        os.add_dll_directory(str(_bin))
-
 from dotenv import load_dotenv
 from loguru import logger
 from pipecat.audio.vad.silero import SileroVADAnalyzer
@@ -42,7 +36,7 @@ async def run_bot(transport: BaseTransport):
     stt = WhisperSTTService(
         model="medium",
         device="cuda",
-        compute_type="float16",
+        compute_type="int8",
         language=Language.FR,
     )
 
@@ -56,7 +50,7 @@ async def run_bot(transport: BaseTransport):
 
     # LLM — LM Studio (OpenAI-compatible), sur la même machine
     llm = OpenAILLMService(
-        base_url="http://localhost:1234/v1",
+        base_url="http://192.168.1.120:1234/v1",
         api_key="lm-studio",            # ignoré par LM Studio, mais doit être non vide
         model="google/gemma-4-e4b",             # <-- mets l'ID renvoyé par: curl http://localhost:1234/v1/models
     )
@@ -140,6 +134,7 @@ async def bot(runner_args: RunnerArguments):
             return
 
     await run_bot(transport)
+
 
 
 if __name__ == "__main__":
