@@ -8,7 +8,9 @@ from pathlib import Path
 from dotenv import load_dotenv
 from loguru import logger
 from pipecat.audio.vad.silero import SileroVADAnalyzer
-from pipecat.frames.frames import LLMRunFrame
+import re
+from pipecat.frames.frames import LLMRunFrame, LLMTextFrame, LLMFullResponseStartFrame
+from pipecat.processors.frame_processor import FrameProcessor, FrameDirection
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
 from pipecat.processors.aggregators.llm_context import LLMContext
@@ -25,6 +27,29 @@ from pipecat.transports.base_transport import BaseTransport, TransportParams
 from pipecat.transports.smallwebrtc.connection import SmallWebRTCConnection
 from pipecat.transports.smallwebrtc.transport import SmallWebRTCTransport
 from pipecat.workers.runner import WorkerRunner
+
+_EMOJI = re.compile(r"^\s*([\U0001F300-\U0001FAFF\U00002600-\U000027BF])\s*")
+
+
+class ExpressionExtractor(FrameProcessor):
+    def __init__(self, send_emotion):
+        super().__init__()
+        self._send_emotion = send_emotion
+        self._armed = False
+
+    async def process_frame(self, frame, direction: FrameDirection):
+        await super().process_frame(frame, direction)
+        if isinstance(frame, LLMFullResponseStartFrame):
+            self._armed = True
+        if isinstance(frame, LLMTextFrame) and self._armed:
+            match = _EMOJI.match(frame.text)
+            if match:
+                await self._send_emotion(match.group(1))
+                frame.text = frame.text[match.end():]
+                self._armed = False
+                if not frame.text:
+                    return
+        await self.push_frame(frame, direction)
 
 load_dotenv(override=True)
 
@@ -61,12 +86,14 @@ async def run_bot(transport: BaseTransport):
             "role": "system",
             "content": (
                 "Tu es Clanky, un compagnon IA qui parle à voix haute en français. "
-                "Tes réponses seront lues par une synthèse vocale : pas d'emojis, "
-                "pas de listes, pas de mise en forme. Réponds brièvement et naturellement."
+                "Commence TOUJOURS ta réponse par un seul emoji de visage qui exprime ton émotion "
+                "(par exemple 😊 🤔 😮 😢 😎 😐), suivi d'un espace, puis ta réponse. "
+                "Tes réponses seront lues par une synthèse vocale : après l'emoji initial, "
+                "pas d'autres emojis, pas de listes, pas de mise en forme. "
+                "Réponds brièvement et naturellement."
             ),
         }
     )
-
     user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
         context,
         user_params=LLMUserAggregatorParams(
@@ -74,12 +101,19 @@ async def run_bot(transport: BaseTransport):
         ),
     )
 
+    async def send_emotion(emoji: str):
+        logger.info(f"Clanky expression: {emoji}")
+        await worker.rtvi.send_server_message({"type": "emotion", "emoji": emoji})
+
+    expression = ExpressionExtractor(send_emotion=send_emotion)
+
     pipeline = Pipeline(
         [
             transport.input(),
             stt,
             user_aggregator,
             llm,
+            expression,
             tts,
             transport.output(),
             assistant_aggregator,
