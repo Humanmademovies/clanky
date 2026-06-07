@@ -28,9 +28,9 @@ from pipecat.transports.smallwebrtc.connection import SmallWebRTCConnection
 from pipecat.transports.smallwebrtc.transport import SmallWebRTCTransport
 from pipecat.workers.runner import WorkerRunner
 from pipecat.runner.types import WebSocketRunnerArguments
-from pipecat.transports.websocket.server import (
-    WebsocketServerTransport,
-    WebsocketServerParams,
+from pipecat.transports.websocket.fastapi import (
+    FastAPIWebsocketTransport,
+    FastAPIWebsocketParams,
 )
 from raw_serializer import RawPCMSerializer
 
@@ -170,8 +170,9 @@ async def bot(runner_args: RunnerArguments):
                 ),
             )
         case WebSocketRunnerArguments():
-            transport = WebsocketServerTransport(
-                params=WebsocketServerParams(
+            transport = FastAPIWebsocketTransport(
+                websocket=runner_args.websocket,
+                params=FastAPIWebsocketParams(
                     audio_in_enabled=True,
                     audio_out_enabled=True,
                     audio_in_sample_rate=16000,

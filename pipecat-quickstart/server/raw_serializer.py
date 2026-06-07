@@ -1,6 +1,9 @@
-"""Sérialiseur PCM brut + émotion JSON pour la T-QT."""
-import json
+"""Sérialiseur PCM brut + image d'émotion pour la T-QT.
 
+Protocole binaire (préfixe 1 octet) :
+  0x01 + PCM 16 bits 16 kHz mono  -> audio
+  0x02 + 96*96 RGB565 big-endian  -> image d'émotion
+"""
 from pipecat.frames.frames import (
     Frame,
     InputAudioRawFrame,
@@ -10,6 +13,11 @@ from pipecat.frames.frames import (
     StartFrame,
 )
 from pipecat.serializers.base_serializer import FrameSerializer
+
+from emoji_render import render_emoji_rgb565
+
+TYPE_AUDIO = b"\x01"
+TYPE_IMAGE = b"\x02"
 
 
 class RawPCMSerializer(FrameSerializer):
@@ -21,18 +29,22 @@ class RawPCMSerializer(FrameSerializer):
         pass
 
     async def serialize(self, frame: Frame) -> str | bytes | None:
-        # Audio sortant (TTS) → octets bruts
+        # Audio sortant (TTS) -> 0x01 + octets PCM
         if isinstance(frame, OutputAudioRawFrame):
-            return frame.audio
-        # Émotion → texte JSON (la T-QT le lira comme message texte)
+            return TYPE_AUDIO + frame.audio
+
+        # Émotion -> rendu emoji en pixels -> 0x02 + RGB565
         if isinstance(frame, (OutputTransportMessageFrame, OutputTransportMessageUrgentFrame)):
             msg = frame.message
             if isinstance(msg, dict) and msg.get("type") == "emotion":
-                return json.dumps(msg)
+                emoji = msg.get("emoji", "")
+                if emoji:
+                    pixels = render_emoji_rgb565(emoji)
+                    return TYPE_IMAGE + pixels
         return None
 
     async def deserialize(self, data: str | bytes) -> Frame | None:
-        # Octets entrants = PCM du micro
+        # Octets entrants = PCM du micro (la T-QT n'envoie que de l'audio)
         if isinstance(data, (bytes, bytearray)):
             return InputAudioRawFrame(
                 audio=bytes(data),

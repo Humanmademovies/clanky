@@ -2057,6 +2057,7 @@ name = "pipecat-quickstart"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "pillow" },
     { name = "pipecat-ai", extra = ["kokoro", "openai", "runner", "webrtc", "whisper"] },
     { name = "pipecatcloud" },
 ]
@@ -2069,6 +2070,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "pillow", specifier = ">=12.2.0" },
     { name = "pipecat-ai", extras = ["kokoro", "openai", "runner", "silero", "webrtc", "whisper"] },
     { name = "pipecatcloud" },
 ]
