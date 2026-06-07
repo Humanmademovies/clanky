@@ -27,6 +27,12 @@ from pipecat.transports.base_transport import BaseTransport, TransportParams
 from pipecat.transports.smallwebrtc.connection import SmallWebRTCConnection
 from pipecat.transports.smallwebrtc.transport import SmallWebRTCTransport
 from pipecat.workers.runner import WorkerRunner
+from pipecat.runner.types import WebSocketRunnerArguments
+from pipecat.transports.websocket.server import (
+    WebsocketServerTransport,
+    WebsocketServerParams,
+)
+from raw_serializer import RawPCMSerializer
 
 _EMOJI = re.compile(r"^\s*([\U0001F300-\U0001FAFF\U00002600-\U000027BF])\s*")
 
@@ -163,6 +169,17 @@ async def bot(runner_args: RunnerArguments):
                     audio_out_enabled=True,
                 ),
             )
+        case WebSocketRunnerArguments():
+            transport = WebsocketServerTransport(
+                params=WebsocketServerParams(
+                    audio_in_enabled=True,
+                    audio_out_enabled=True,
+                    audio_in_sample_rate=16000,
+                    audio_out_sample_rate=16000,
+                    serializer=RawPCMSerializer(sample_rate=16000),
+                ),
+            )
+
         case _:
             logger.error(f"Unsupported runner arguments type: {type(runner_args)}")
             return
